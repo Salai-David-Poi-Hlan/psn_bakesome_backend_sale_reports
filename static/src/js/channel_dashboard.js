@@ -282,7 +282,11 @@ export class SaleChannelDashboard extends Component {
                 ["price_subtotal:sum"],["channel_type"],{lazy:false}
             ),
             this.orm.call("report.psn_vat_report_rd.report_vat",
-                  "get_dashboard_vat",[this.filters.dateFrom,this.filters.dateTo,this.filters.branchId || false]
+                  "get_dashboard_vat",[this.filters.dateFrom,this.filters.dateTo,this.filters.branchId || false],
+                    {
+        tax_ids: this.filters.taxIds || [],
+        channel_type: this.filters.channelType || false,
+    }
             )
         ])
 

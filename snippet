@@ -1,217 +1,38 @@
-from odoo import api, fields, models
+@api.model
+def get_dashboard_vat(self, date_from, date_to, branch_id=False,
+                      tax_ids=None, channel_type=False):
+    if not self.env.user.has_group('sales_team.group_sale_manager'):
+        raise AccessError('You are not allowed to read vat figures')
 
-CHANNEL_SELECTION = [
-    ('backend', 'Backend Sale'),
-    ('website', 'Website'),
-    ('pos', 'POS'),
-    ('line_oa', 'Line OA'),
-    ('shopee', 'Shopee'),
-]
-
-
-class AccountMove(models.Model):
-    _inherit = 'account.move'
-
-    channel_type = fields.Selection(
-        CHANNEL_SELECTION, string='Sales Channel',
-        compute='_compute_channel_type', store=True, index=True,
+    date_from = fields.Date.to_date(date_from)
+    date_to = fields.Date.to_date(date_to)
+    data = self._get_vat_data(
+        'sale', date_from, date_to, self.env.company.id,
+        branch_id or False, tax_ids or None,
     )
 
-    @api.depends(
-        'move_type',
-        'pos_order_ids',
-        'reversed_entry_id.channel_type',
-        'invoice_line_ids.sale_line_ids.order_id.is_shopee_order',
-        'invoice_line_ids.sale_line_ids.order_id.is_line_oa_order',
-        'invoice_line_ids.sale_line_ids.order_id.website_id',
-    )
-    def _compute_channel_type(self):
-        for move in self:
-            move.channel_type = move._get_channel_type()
+    lines = data['lines']
+    if channel_type:
+        lines = [l for l in lines if (l['channel_type'] or 'unmatched') == channel_type]
 
-    def _get_channel_type(self):
-        self.ensure_one()
-        if self.move_type not in ('out_invoice', 'out_refund'):
-            return False
-        if self.pos_order_ids:
-            return 'pos'
-        order = self.invoice_line_ids.sale_line_ids.order_id[:1]
-        if order:
-            # same precedence as sale.report
-            if order.is_line_oa_order:
-                return 'line_oa'
-            if order.is_shopee_order:
-                return 'shopee'
-            if order.website_id:
-                return 'website'
-            return 'backend'
-        # credit notes don't copy sale_line_ids, so fall back to the original invoice
-        if self.reversed_entry_id:
-            return self.reversed_entry_id.channel_type or 'backend'
-        return 'backend'
+    by_channel = {}
+    for line in lines:
+        channel = line['channel_type'] or 'unmatched'
+        t = by_channel.setdefault(
+            channel, {'base': 0.0, 'tax': 0.0, 'total': 0.0, 'count': 0})
+        t['base'] += line['tax_base_amount']
+        t['tax'] += line['tax_amount']
+        t['total'] += line['total_amount']
+        t['count'] += 1
 
+    for t in by_channel.values():
+        for k in ('base', 'tax', 'total'):
+            t[k] = round(t[k], 2)
 
-
-
-    from odoo import fields, models
-from odoo.tools.sql import SQL
-
-from .account_move import CHANNEL_SELECTION
-
-
-class AccountInvoiceReport(models.Model):
-    _inherit = 'account.invoice.report'
-
-    channel_type = fields.Selection(CHANNEL_SELECTION, string='Sales Channel', readonly=True)
-    branch_id = fields.Many2one('res.branch', string='Branch', readonly=True)
-
-    def _select(self):
-        return SQL(
-            "%s, move.channel_type AS channel_type, move.branch_id AS branch_id",
-            super()._select(),
-        )
-
-
-
-from odoo import api, fields, models
-from odoo.exceptions import AccessError
-
-
-class VatReport(models.AbstractModel):
-    _inherit = 'report.psn_vat_report_rd.report_vat'
-
-    @api.model
-    def get_dashboard_vat(self, date_from, date_to, branch_id=False):
-        """Public wrapper (private methods can't be called through RPC).
-        Returns the sale VAT report totals, split by sales channel."""
-        # _get_vat_data runs raw SQL and bypasses record rules, so gate it.
-        if not self.env.user.has_group('sales_team.group_sale_manager'):
-            raise AccessError("You are not allowed to read VAT figures.")
-
-        date_from = fields.Date.to_date(date_from)
-        date_to = fields.Date.to_date(date_to)
-        company_id = self.env.company.id
-        data = self._get_vat_data('sale', date_from, date_to, company_id, branch_id or False)
-
-        names = {l['doc_ref'] for l in data['lines'] if l['doc_ref']}
-        moves = self.env['account.move'].search_read(
-            [('name', 'in', list(names)), ('company_id', '=', company_id)],
-            ['name', 'channel_type'],
-        )
-        channel_by_name = {m['name']: m['channel_type'] for m in moves}
-
-        by_channel = {}
-        for line in data['lines']:
-            ref = line['doc_ref']
-            if ref in channel_by_name:
-                channel = channel_by_name[ref] or 'backend'
-            else:
-                # POS receipts built from pos.order have no account.move name
-                channel = 'pos'
-            t = by_channel.setdefault(channel, {'base': 0.0, 'tax': 0.0, 'total': 0.0, 'count': 0})
-            t['base'] += line['tax_base_amount']
-            t['tax'] += line['tax_amount']
-            t['total'] += line['total_amount']
-            t['count'] += 1
-
-        return {
-            'by_channel': by_channel,
-            'total_base': data['total_base'],
-            'total_tax': data['total_tax'],
-            'total_amount': data['total_amount'],
-            'total_count': data['total_count'],
-        }
-
-
-//Set Up 
-
-reconRows: [],
-reconTotals: { sale: 0, invoice: 0, vat: 0 },
-
-
-
-async loadReconciliation() {
-    const invDomain = [
-        ["state", "=", "posted"],
-        ["move_type", "in", ["out_invoice", "out_refund"]],
-        ["invoice_date", ">=", this.filters.dateFrom],
-        ["invoice_date", "<=", this.filters.dateTo],
-    ];
-    if (this.filters.branchId) {
-        invDomain.push(["branch_id", "=", this.filters.branchId]);
+    return {
+        'by_channel': by_channel,
+        'total_base': round(sum(t['base'] for t in by_channel.values()), 2),
+        'total_tax': round(sum(t['tax'] for t in by_channel.values()), 2),
+        'total_amount': round(sum(t['total'] for t in by_channel.values()), 2),
+        'total_count': sum(t['count'] for t in by_channel.values()),
     }
-    const [inv, vat] = await Promise.all([
-        this.orm.readGroup("account.invoice.report", invDomain,
-            ["price_subtotal:sum"], ["channel_type"], { lazy: false }),
-        this.orm.call("report.psn_vat_report_rd.report_vat", "get_dashboard_vat",
-            [this.filters.dateFrom, this.filters.dateTo, this.filters.branchId || false]),
-    ]);
-    const invByChannel = Object.fromEntries(inv.map((r) => [r.channel_type, r.price_subtotal || 0]));
-    const rows = Object.keys(CHANNEL_LABELS).map((key) => {
-        const sale = this.state.channelRows.find((r) => r.key === key)?.net || 0;
-        const invoice = invByChannel[key] || 0;
-        const v = vat.by_channel[key]?.base || 0;
-        return { key, label: CHANNEL_LABELS[key], sale, invoice, vat: v, diff: sale - v };
-    });
-    this.state.reconRows = rows;
-    this.state.reconTotals = rows.reduce(
-        (a, r) => ({ sale: a.sale + r.sale, invoice: a.invoice + r.invoice, vat: a.vat + r.vat }),
-        { sale: 0, invoice: 0, vat: 0 }
-    );
-}
-
-
-
-
-
-<div class="card shadow-sm mb-4">
-    <div class="card-body">
-        <h5 class="card-title">Reconciliation (untaxed)</h5>
-        <div class="text-muted small mb-2">
-            Sale = order date · Invoice = invoice date · VAT = tax invoice date
-        </div>
-        <table class="table table-sm table-hover">
-            <thead>
-                <tr>
-                    <th>Channel</th>
-                    <th class="text-end">Sale</th>
-                    <th class="text-end">Invoice</th>
-                    <th class="text-end">VAT base</th>
-                    <th class="text-end">Sale − VAT</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr t-foreach="state.reconRows" t-as="row" t-key="row.key">
-                    <td t-esc="row.label"/>
-                    <td class="text-end" t-esc="formatMoney(row.sale)"/>
-                    <td class="text-end" t-esc="formatMoney(row.invoice)"/>
-                    <td class="text-end" t-esc="formatMoney(row.vat)"/>
-                    <td class="text-end" t-esc="formatMoney(row.diff)"/>
-                </tr>
-            </tbody>
-            <tfoot>
-                <tr class="fw-bold">
-                    <td>Total</td>
-                    <td class="text-end" t-esc="formatMoney(state.reconTotals.sale)"/>
-                    <td class="text-end" t-esc="formatMoney(state.reconTotals.invoice)"/>
-                    <td class="text-end" t-esc="formatMoney(state.reconTotals.vat)"/>
-                    <td class="text-end" t-esc="formatMoney(state.reconTotals.sale - state.reconTotals.vat)"/>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-</div>
-
-
-
-function buildInvoiceDomain() {
-    const domain = [
-        ["state", "=", "posted"],
-        ["move_type", "in", ["out_invoice", "out_refund"]],
-    ];
-    if (state.dateFrom) domain.push(["invoice_date", ">=", state.dateFrom]);
-    if (state.dateTo) domain.push(["invoice_date", "<=", state.dateTo]);
-    if (state.branchId) domain.push(["branch_id", "=", state.branchId]);
-    if (state.channelType) domain.push(["channel_type", "=", state.channelType]);
-    return domain;
-}
