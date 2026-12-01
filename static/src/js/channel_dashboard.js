@@ -21,10 +21,11 @@ export class SaleChannelDashboard extends Component {
     setup() {
         this.orm = useService("orm");
 
-        const { state, buildDomain, buildGoodsDomain, onDateFieldChange,ready } = useSaleDashboardFilters();
+        const { state, buildDomain, buildGoodsDomain, onDateFieldChange,ready,buildInvoiceDomain } = useSaleDashboardFilters();
         this.filters = state;
         this.buildDomain = buildDomain;
         this.buildGoodsDomain = buildGoodsDomain;
+        this.buildInvoiceDomain=buildInvoiceDomain;
         this.onDateFieldChange = onDateFieldChange;
 
         this.trendCanvasRef = useRef("trendCanvas");
@@ -55,6 +56,8 @@ export class SaleChannelDashboard extends Component {
             customerActivePct: 0,
             categoryPage: 0,
             categoryRows: [],
+            reconRows:[],
+            reconTotals:{sale:0,invoice:0,vat:0}
         });
 
         onWillStart(async () => {
@@ -156,7 +159,7 @@ export class SaleChannelDashboard extends Component {
 
     async loadAll() {
         await Promise.all([
-            this.loadChannelData(),
+            this.loadChannelData().then(() => this.loadReconcillation()).catch((e) => console.error("Reconciliation failed", e)),
             this.loadTrend(),
             this.loadPie(),
             this.loadBranchChart(),
@@ -269,6 +272,34 @@ export class SaleChannelDashboard extends Component {
         this.state.pieKeys = keys;
         this.state.pieLabels = labels;
         this.state.pieData = data;
+    }
+
+
+    async loadReconcillation(){
+
+        const [inv,vat] = await Promise.all([
+            this.orm.readGroup("account.invoice.report",this.buildInvoiceDomain(),
+                ["price_subtotal:sum"],["channel_type"],{lazy:false}
+            ),
+            this.orm.call("report.psn_vat_report_rd.report_vat",
+                  "get_dashboard_vat",[this.filters.dateFrom,this.filters.dateTo,this.filters.branchId || false]
+            )
+        ])
+
+        const invByChannel = Object.fromEntries(inv.map((r)=>[r.channel_type,r.price_subtotal || 0]))
+        const rows = Object.keys(CHANNEL_LABELS).map((key)=>{
+            const sale= this.state.channelRows.find((r)=>r.key === key)?.net || 0;
+            const invoice = invByChannel[key] || 0
+            const v=vat.by_channel?.[key]?.base || 0
+            return {key,label:CHANNEL_LABELS[key],sale,invoice,vat:v,diff:sale-v}
+        })
+
+
+        this.state.reconRows  = rows
+        this.state.reconTotals = rows.reduce(
+            (a,r) => ({sale:a.sale+r.sale,invoice:a.invoice+r.invoice,vat:a.vat+r.vat}),
+            {sale:0,invoice:0,vat:0}
+        )
     }
 
     async loadBranchChart() {

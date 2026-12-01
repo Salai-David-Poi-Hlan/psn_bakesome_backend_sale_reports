@@ -143,6 +143,46 @@
                 </div>
             </div>
 
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Reconciliation (untaxed)</h5>
+                    <div class="text-muted small mb-2">
+                        Sale = order date · Invoice = invoice date · VAT = tax invoice date
+                    </div>
+
+                    <table class="table table-sm table-hover">
+               <thead>
+                   <tr>
+                      <th>Channel</th>
+                      <th class="text-end">Sale</th>
+                      <th class="text-end">Invoice</th>
+                      <th class="text-end">VAT base</th>
+                      <th class="text-end">Sale - VAT</th>
+                   </tr>
+               </thead>
+               <tbody>
+                   <tr t-foreach="state.reconRows" t-as="row" t-key="row.key">
+                        <td t-esc="row.label"/>
+                        <td class="text-end" t-esc="formatMoney(row.sale)"/>
+                        <td class="text-end" t-esc="formatMoney(row.invoice)"/>
+                        <td class="text-end" t-esc="formatMoney(row.vat)"/>
+                          <td class="text-end" t-esc="formatMoney(row.diff)"/>
+                   </tr>
+               </tbody>
+               <tfoot>
+                    <tr class="fw-bold">
+                    <td>Total</td>
+                     <td class="text-end" t-esc="formatMoney(state.reconTotals.sale)"/>
+                    <td class="text-end" t-esc="formatMoney(state.reconTotals.invoice)"/>
+                    <td class="text-end" t-esc="formatMoney(state.reconTotals.vat)"/>
+                     <td class="text-end" t-esc="formatMoney(state.reconTotals.sale - state.reconTotals.vat)"/>
+                    </tr>
+               </tfoot>
+                    </table>
+                </div>
+            </div>
+
             <div class="row g-3">
                 <div class="col-md-7">
                     <div class="card shadow-sm h-100">

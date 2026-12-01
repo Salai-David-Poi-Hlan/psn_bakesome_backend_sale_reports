@@ -8,6 +8,8 @@ Bakesome  backend Sale Analytic Reports
     'author': 'Bakesome',
     'category': 'PSN/PSN',
     'depends': [
+
+            'account',
              'sale',
             'sale_management',
             'website_sale',
@@ -15,13 +17,13 @@ Bakesome  backend Sale Analytic Reports
             'pos_sale',
             'onebiz_line_oa_order',
             'purchase',
-            'onebiz_shopee'
+            'onebiz_shopee',
+            'psn_vat_report_rd'
     ],
     'data': [
         ''
              'views/sale_channel_dashboard_menu.xml'
     ],
-
       'assets': {
             'web.assets_backend': [
                 'psn_bakesome_backend_sale_reports/static/src/js/**/*.js',

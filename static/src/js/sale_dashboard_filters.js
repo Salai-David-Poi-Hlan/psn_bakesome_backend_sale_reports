@@ -104,6 +104,21 @@ domain.push(["channel_type","=",state.channelType])
 return domain
     }
 
+
+    function buildInvoiceDomain (){
+        const domain =[
+            ["state","=","posted"],
+            ["move_type","in",["out_invoice","out_refund"]]
+        ]
+
+        if (state.dateFrom) domain.push(["invoice_date",">=",state.dateFrom])
+        if (state.dateTo) domain.push(["invoice_date","<=",state.dateTo])
+        if (state.branchId) domain.push(["branch_id","=",state.branchId])
+        if (state.channelType) domain.push(["channel_type","=",state.channelType])
+        
+     return domain
+    }
+
      function buildDomainPurchase(){
      
         const domain=[
@@ -128,5 +143,5 @@ return domain
         return [...buildDomain(),["product_id.type","!=","service"]]
     }
 
-    return {state,buildDomain,buildGoodsDomain,buildDomainPurchase,resolveDateBounds,onDateFieldChange,ready}
+    return {state,buildDomain,buildGoodsDomain,buildDomainPurchase,resolveDateBounds,onDateFieldChange,buildInvoiceDomain,ready}
 }
