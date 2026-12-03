@@ -28,7 +28,6 @@ class VatReport(models.AbstractModel):
         if not self.env.user.has_group('sales_team.group_sale_manager'):
             raise AccessError('You are not allowed to read vat figures')
         
-
         date_from=fields.Date.to_date(date_from)
         date_to=fields.Date.to_date(date_to)
         company_id= self.env.company.id

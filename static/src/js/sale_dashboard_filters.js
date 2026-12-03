@@ -111,8 +111,8 @@ return domain
             ["move_type","in",["out_invoice","out_refund"]]
         ]
 
-        if (state.dateFrom) domain.push(["invoice_date",">=",state.utcDateFrom])
-        if (state.dateTo) domain.push(["invoice_date","<=",state.utcDateTo])
+        if (state.dateFrom) domain.push(["invoice_date",">=",state.dateFrom])
+        if (state.dateTo) domain.push(["invoice_date","<=",state.dateTo])
         if (state.branchId) domain.push(["branch_id","=",state.branchId])
         if (state.channelType) domain.push(["channel_type","=",state.channelType])
         

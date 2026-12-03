@@ -141,15 +141,35 @@
                         </tfoot>
                     </table>
                 </div>
+                
             </div>
 
 
             <div class="card shadow-sm mb-4">
                 <div class="card-body">
-                    <h5 class="card-title">Reconciliation (untaxed)</h5>
-                    <div class="text-muted small mb-2">
-                        Sale = order date · Invoice = invoice date · VAT = tax invoice date
+                    <h5 class="card-title mb-0 me-auto">Sale vs Invoice vs VAT</h5>
+                   
+
+                <div class="d-flex align-items-center mb-2">
+                    <h5 class="card-title mb-0 me-auto">Reconciliation: <t t-esc="reconMetricLabel"/></h5>
+                         <select class="form-select form-select-sm w-auto" t-on-change="onReconMetricChange">
+                         <t t-foreach="reconMetricList" t-as="m" t-key="m.key">
+                           <option t-att-value="m.key" t-att-selected="m.key === state.reconMetric" t-esc="m.label"/>
+                         </t>
+                   </select>
+                   <div class="form-check form-switch ms-3 mb-0">
+                        <input
+                        class="form-check-input" type="checkbox" id="reconLog"
+                        t-att-checked="state.reconLog" t-on-change="onReconLogChange"
+                        />
+                        <label class="form-check-label small" for="reconLog">Log Scale</label>
+                   </div>
+                   <button class="btn btn-sm btn-outline-secondary ms-3" t-on-click="openTaxDialog" >
+                       <i class="fa fa-filter me-1"/>
+                       <t t-esc="taxButtonLabel"/>
+                   </button>
                     </div>
+                    
 
                     <table class="table table-sm table-hover">
                <thead>
@@ -157,31 +177,102 @@
                       <th>Channel</th>
                       <th class="text-end">Sale</th>
                       <th class="text-end">Invoice</th>
-                      <th class="text-end">VAT base</th>
-                      <th class="text-end">Sale - VAT</th>
+                      <th t-if="reconHasVat" class="text-end">VAT report</th>
+                      <th class="text-end"> <t t-esc="reconDiffLabel"/></th>
                    </tr>
                </thead>
                <tbody>
-                   <tr t-foreach="state.reconRows" t-as="row" t-key="row.key">
+                   <tr t-foreach="reconRows" t-as="row" t-key="row.key">
                         <td t-esc="row.label"/>
-                        <td class="text-end" t-esc="formatMoney(row.sale)"/>
-                        <td class="text-end" t-esc="formatMoney(row.invoice)"/>
-                        <td class="text-end" t-esc="formatMoney(row.vat)"/>
-                          <td class="text-end" t-esc="formatMoney(row.diff)"/>
+                        <td class="text-end" t-esc="formatRecon(row.sale)"/>
+                        <td class="text-end" t-esc="formatRecon(row.invoice)"/>
+                        <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(row.vat)"/>
+                          <td class="text-end" t-esc="formatRecon(row.diff)"/>
                    </tr>
                </tbody>
                <tfoot>
                     <tr class="fw-bold">
                     <td>Total</td>
-                     <td class="text-end" t-esc="formatMoney(state.reconTotals.sale)"/>
-                    <td class="text-end" t-esc="formatMoney(state.reconTotals.invoice)"/>
-                    <td class="text-end" t-esc="formatMoney(state.reconTotals.vat)"/>
-                     <td class="text-end" t-esc="formatMoney(state.reconTotals.sale - state.reconTotals.vat)"/>
+                     <td class="text-end" t-esc="formatRecon(reconTableTotals.sale)"/>
+                    <td class="text-end" t-esc="formatRecon(reconTableTotals.invoice)"/>
+                    <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(reconTableTotals.vat)"/>
+                     <td class="text-end" t-esc="formatRecon(reconTableTotals.sale - (reconHasVat ? reconTableTotals.vat: reconTableTotals.invoice))"/>
                     </tr>
                </tfoot>
                     </table>
                 </div>
+                    
+                
+
+                 <div class="card-body">
+             
+
+                <div style="height:320px">
+                <canvas t-ref="reconCanvas"/>
+                </div>
+
+
+                 <div class="text-muted small mb-2">
+                        Sale = order date · Invoice = invoice date · VAT = tax invoice date
+                    </div>
+                <div class="text-muted small mt-2">
+                   Total · Sale: <b t-esc="formatRecon(reconTotals.sale)"/>
+                   · Invoice: <b t-esc="formatRecon(reconTotals.invoice)"/>
+                  <t t-if="reconHasVat"> · VAT <b t-esc="formatRecon(reconTotals.vat)"/></t>
+                </div>
+                <div class="text-muted small mb-2">
+                    Note: Filtering Tax Type will not filter on VAT Report
+                </div>
+
+                </div>
             </div>
+
+
+            <!-- Modal -->
+           <t t-if="state.taxDialogOpen">
+                <div class="modal-backdrop fade show" style="z-index:1050"/>
+                 <div class="modal d-block" tabindex="-1" style="z-index:1055"
+                     t-on-click.self="closeTaxDialog">
+                      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                        <div class="modal-content">
+                               <div class="modal-header">
+                                 <h5 class="modal-title">Tax Type</h5>
+                                <button type="button" class="btn btn-close" t-on-click="closeTaxDialog"/>
+                               </div>
+
+                               <div class="modal-body">
+                                <div t-if="!state.taxes.length" class="text-muted">No taxes found</div>
+                                <div t-foreach="state.taxes" t-as="tax" t-key="tax.id" class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox"
+                                         t-att-id="'tax_'+ tax.id" 
+                                         t-att-checked="state.taxDraftIds.includes(tax.id)"
+                                         t-on-change="()=>this.toggleTax(tax.id)"
+                                        />
+                                        <label
+                                        class="form-check-label"
+                                        t-att-for="'tax_'+tax.id"
+                                        t-esc="tax.name"
+                                        />
+                                </div> 
+                               </div>
+                             <div class="modal-footer">
+                                <button class="btn btn-link me-auto" t-on-click="clearTaxes">Clear</button>
+                                <button class="btn btn-secondary" t-on-click="closeTaxDialog">Cancel</button>
+                                <button class="btn btn-primary" t-on-click="applyTaxes">Apply</button>
+
+                             </div>
+
+                        </div>
+                      </div>
+                 </div>
+           </t>
+
+
+            <!-- Modal -->
+          
+            
+
+        
 
             <div class="row g-3">
                 <div class="col-md-7">
@@ -247,7 +338,7 @@
 
               <div class="col-md-6">
                         <div class="card shadow-sm h-100">
-                        <div class="card-body text-left">
+                        <div class="card-body text-start">
                 <h5 class="card-title mb-0 me-auto">Active Customers Percentage</h5>
                  <div style="height:260px;position:relative">
                          <canvas t-ref="gaugeCanvas"/>

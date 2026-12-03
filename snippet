@@ -1,38 +1,36 @@
-@api.model
-def get_dashboard_vat(self, date_from, date_to, branch_id=False,
-                      tax_ids=None, channel_type=False):
-    if not self.env.user.has_group('sales_team.group_sale_manager'):
-        raise AccessError('You are not allowed to read vat figures')
+<button class="btn btn-sm btn-outline-secondary ms-3" t-on-click="openTaxDialog">
+    <i class="fa fa-filter me-1"/><t t-esc="taxButtonLabel"/>
+</button>
 
-    date_from = fields.Date.to_date(date_from)
-    date_to = fields.Date.to_date(date_to)
-    data = self._get_vat_data(
-        'sale', date_from, date_to, self.env.company.id,
-        branch_id or False, tax_ids or None,
-    )
 
-    lines = data['lines']
-    if channel_type:
-        lines = [l for l in lines if (l['channel_type'] or 'unmatched') == channel_type]
 
-    by_channel = {}
-    for line in lines:
-        channel = line['channel_type'] or 'unmatched'
-        t = by_channel.setdefault(
-            channel, {'base': 0.0, 'tax': 0.0, 'total': 0.0, 'count': 0})
-        t['base'] += line['tax_base_amount']
-        t['tax'] += line['tax_amount']
-        t['total'] += line['total_amount']
-        t['count'] += 1
 
-    for t in by_channel.values():
-        for k in ('base', 'tax', 'total'):
-            t[k] = round(t[k], 2)
-
-    return {
-        'by_channel': by_channel,
-        'total_base': round(sum(t['base'] for t in by_channel.values()), 2),
-        'total_tax': round(sum(t['tax'] for t in by_channel.values()), 2),
-        'total_amount': round(sum(t['total'] for t in by_channel.values()), 2),
-        'total_count': sum(t['count'] for t in by_channel.values()),
-    }
+<t t-if="state.taxDialogOpen">
+    <div class="modal-backdrop fade show" style="z-index:1050"/>
+    <div class="modal d-block" tabindex="-1" style="z-index:1055"
+         t-on-click.self="closeTaxDialog">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Tax Type</h5>
+                    <button type="button" class="btn-close" t-on-click="closeTaxDialog"/>
+                </div>
+                <div class="modal-body">
+                    <div t-if="!state.taxes.length" class="text-muted">No taxes found.</div>
+                    <div t-foreach="state.taxes" t-as="tax" t-key="tax.id" class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox"
+                               t-att-id="'tax_' + tax.id"
+                               t-att-checked="state.taxDraftIds.includes(tax.id)"
+                               t-on-change="() => this.toggleTax(tax.id)"/>
+                        <label class="form-check-label" t-att-for="'tax_' + tax.id" t-esc="tax.name"/>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-link me-auto" t-on-click="clearTaxes">Clear</button>
+                    <button class="btn btn-secondary" t-on-click="closeTaxDialog">Cancel</button>
+                    <button class="btn btn-primary" t-on-click="applyTaxes">Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</t>
