@@ -6,7 +6,7 @@ import { loadJS } from "@web/core/assets";
 import { useSaleDashboardFilters, CHANNEL_LABELS } from "./sale_dashboard_filters";
 import {useSaleDashboardData} from './sale_dashboard/sale_dashboard_data'
 import {useDashboardCharts} from './sale_dashboard/sale_dashboard_charts'
-import {CHANNEL_KEYS,RECON_METRICS,iniitalState} from './sale_dashboard/sale_dashboard_constants'
+import {CHANNEL_KEYS,RECON_METRICS,initialState} from './sale_dashboard/sale_dashboard_constants'
 import {formatRecon,formatMoney,pageCount,sum} from './sale_dashboard/sale_dashboard_utils'
 
 export class SaleChannelDashboard extends Component {
@@ -16,7 +16,7 @@ export class SaleChannelDashboard extends Component {
             this.filters=filterApi.state
             this.onDateFieldChange = filterApi.onDateFieldChange
 
-            this.state = useState(iniitalState())
+            this.state = useState(initialState())
             this.data=useSaleDashboardData(this.state,filterApi)
             this.charts=useDashboardCharts(this.state)
             this._loadToken =0
@@ -24,7 +24,6 @@ export class SaleChannelDashboard extends Component {
             onWillStart(async ()=>{
                 try{
                     await loadJS("/web/static/lib/Chart/Chart.js")
-
                     await filterApi.ready
                     await Promise.all(
                         [this.data.loadTaxes(),
@@ -77,28 +76,71 @@ export class SaleChannelDashboard extends Component {
         return this.reconHasVat ? "Sale - VAT" : "Sale - Invoice";
     }
     
-     get reconRows() {
-        const m = this.state.reconMetric;
-        const { sale, invoice, vat } = this.state.recon;
-        const hasVat = this.reconHasVat;
-        return CHANNEL_KEYS.map((key) => {
-            const s = sale[key]?.[m] || 0;
-            const i = invoice[key]?.[m] || 0;
-            const v = hasVat ? vat[key]?.[m] || 0 : 0;
-            return { key, label: CHANNEL_LABELS[key], sale: s, invoice: i, vat: v, diff: s - (hasVat ? v : i) };
-        });
-    }
+    //  get reconRows() {
+    //     const m = this.state.reconMetric;
+    //     const { sale, invoice,refund, vat } = this.state.recon;
+    //     const hasVat = this.reconHasVat;
+    //     return CHANNEL_KEYS.map((key) => {
+    //         const s = sale[key]?.[m] || 0;
+    //         const i = invoice[key]?.[m] || 0;
+    //         const r=refund[key]?.[m] || 0;
+    //         const v = hasVat ? vat[key]?.[m] || 0 : 0;
 
+    //         return { key, label: CHANNEL_LABELS[key], sale: s, invoice: i, vat: v,refund:r, diff: s - (hasVat ? v : i) };
+    //     });
+    // }
 
-      get reconTotals() {
-        const rows = this.reconRows;
+    get reconRows() {
+    const m = this.state.reconMetric;
+    const { sale, invoice, refund, vat } = this.state.recon;
+    const hasVat = this.reconHasVat;
+    return CHANNEL_KEYS.map((key) => {
+        const s = sale[key]?.[m] || 0;
+        const i = invoice[key]?.[m] || 0;
+        const r = refund[key]?.[m] || 0;
+        const v = hasVat ? vat[key]?.[m] || 0 : 0;
+        const real = m === "docs" ? i - r : i + r;   // refunds are negative, except doc counts
         return {
-            sale: sum(rows, "sale"),
-            invoice: sum(rows, "invoice"),
-            vat: sum(rows, "vat"),
-            diff: sum(rows, "diff"),
+            key,
+            label: CHANNEL_LABELS[key],
+            sale: s,
+            invoice: i,
+            refund: r,
+            real,
+            vat: v,
+            diffInvoice: s - i,
+            diffReal: s - real,
+            diffVat: hasVat ? s - v : 0,
         };
-    }
+    });
+}
+
+
+    //   get reconTotals() {
+    //     const rows = this.reconRows;
+    //     return {
+    //         sale: sum(rows, "sale"),
+    //         invoice: sum(rows, "invoice"),
+    //         refund:sum(rows,"refund"),
+    //         vat: sum(rows, "vat"),
+    //         diff: sum(rows, "diff"),
+    //     };
+    // }
+
+
+   get reconTotals() {
+    const rows = this.reconRows;
+    return {
+        sale: sum(rows, "sale"),
+        invoice: sum(rows, "invoice"),
+        refund: sum(rows, "refund"),
+        real: sum(rows, "real"),
+        vat: sum(rows, "vat"),
+        diffInvoice: sum(rows, "diffInvoice"),
+        diffReal: sum(rows, "diffReal"),
+        diffVat: sum(rows, "diffVat"),
+    };
+}
 
 
       get taxButtonLabel() {
@@ -122,7 +164,7 @@ export class SaleChannelDashboard extends Component {
         this.state.error = null;
         try {
             await this.data.loadAll();
-            if (token !== this._loadToken) return; // a newer refresh superseded this one
+            if (token !== this._loadToken) return;
             this.charts.renderAll();
         } catch (e) {
             console.error(e);

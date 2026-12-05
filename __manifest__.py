@@ -1,14 +1,13 @@
 {
     'name': 'Bakesome  backend Sale Analytic Reports',
-    'version': '18.0.1.0.1',
+    'version': '18.0.1.0.3',
     'summary': 'Bakesome  backend Sale Analytic Reports',
     'description': '''
-Bakesome  backend Sale Analytic Reports
+    Bakesome  backend Sale Analytic Reports
     ''',
     'author': 'Bakesome',
     'category': 'PSN/PSN',
     'depends': [
-
             'account',
              'sale',
             'sale_management',
@@ -18,12 +17,14 @@ Bakesome  backend Sale Analytic Reports
             'onebiz_line_oa_order',
             'purchase',
             'onebiz_shopee',
-            'psn_vat_report_rd'
+            'psn_vat_report_rd',
+            'branch'
     ],
     'data': [
-        ''
+        
              'views/sale_channel_dashboard_menu.xml'
     ],
+    'post_init_hook': 'post_init_hook',
       'assets': {
             'web.assets_backend': [
                 'psn_bakesome_backend_sale_reports/static/src/js/**/*.js',

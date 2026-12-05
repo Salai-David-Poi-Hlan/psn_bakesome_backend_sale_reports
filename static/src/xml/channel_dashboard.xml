@@ -169,14 +169,59 @@
                        <t t-esc="taxButtonLabel"/>
                    </button>
                     </div>
-                    
+
+
 
                     <table class="table table-sm table-hover">
+    <thead>
+        <tr>
+            <th>Channel</th>
+            <th class="text-end">Sale</th>
+            <th class="text-end">Invoice</th>
+            <th class="text-end">Refund (Credit Note)</th>
+            <th class="text-end">Real Amount (Invoice + Refund)</th>
+            <th class="text-end">Sale - Invoice</th>
+            <th class="text-end">Sale - Real Amount</th>
+            <th t-if="reconHasVat" class="text-end">VAT report</th>
+            <th t-if="reconHasVat" class="text-end">Sale - VAT</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr t-foreach="reconRows" t-as="row" t-key="row.key">
+            <td t-esc="row.label"/>
+            <td class="text-end" t-esc="formatRecon(row.sale)"/>
+            <td class="text-end" t-esc="formatRecon(row.invoice)"/>
+            <td class="text-end" t-esc="formatRecon(row.refund)"/>
+            <td class="text-end" t-esc="formatRecon(row.real)"/>
+            <td class="text-end" t-esc="formatRecon(row.diffInvoice)"/>
+            <td class="text-end" t-esc="formatRecon(row.diffReal)"/>
+            <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(row.vat)"/>
+            <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(row.diffVat)"/>
+        </tr>
+    </tbody>
+    <tfoot>
+        <tr class="fw-bold">
+            <td>Total</td>
+            <td class="text-end" t-esc="formatRecon(reconTotals.sale)"/>
+            <td class="text-end" t-esc="formatRecon(reconTotals.invoice)"/>
+            <td class="text-end" t-esc="formatRecon(reconTotals.refund)"/>
+            <td class="text-end" t-esc="formatRecon(reconTotals.real)"/>
+            <td class="text-end" t-esc="formatRecon(reconTotals.diffInvoice)"/>
+            <td class="text-end" t-esc="formatRecon(reconTotals.diffReal)"/>
+            <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(reconTotals.vat)"/>
+            <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(reconTotals.diffVat)"/>
+        </tr>
+    </tfoot>
+</table>
+                    
+
+                    <!-- <table class="table table-sm table-hover">
                <thead>
                    <tr>
                       <th>Channel</th>
                       <th class="text-end">Sale</th>
                       <th class="text-end">Invoice</th>
+                      <th class="text-end">Refund (Credit Note)</th>
                       <th t-if="reconHasVat" class="text-end">VAT report</th>
                       <th class="text-end"> <t t-esc="reconDiffLabel"/></th>
                    </tr>
@@ -186,6 +231,7 @@
                         <td t-esc="row.label"/>
                         <td class="text-end" t-esc="formatRecon(row.sale)"/>
                         <td class="text-end" t-esc="formatRecon(row.invoice)"/>
+                        <td class="text-end" t-esc="formatRecon(row.refund)"/>
                         <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(row.vat)"/>
                           <td class="text-end" t-esc="formatRecon(row.diff)"/>
                    </tr>
@@ -195,11 +241,12 @@
                     <td>Total</td>
                      <td class="text-end" t-esc="formatRecon(reconTotals.sale)"/>
                     <td class="text-end" t-esc="formatRecon(reconTotals.invoice)"/>
+                    <td class="text-end" t-esc="formatRecon(reconTotals.refund)"/>
                     <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(reconTotals.vat)"/>
                      <td class="text-end" t-esc="formatRecon(reconTotals.sale - (reconHasVat ? reconTotals.vat: reconTotals.invoice))"/>
                     </tr>
                </tfoot>
-                    </table>
+                    </table> -->
                 </div>
                     
                 

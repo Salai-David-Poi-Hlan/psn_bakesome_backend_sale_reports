@@ -131,8 +131,10 @@ export function useSaleDashboardData(state,filtersApi){
      const taxDomain = taxIds.length
                        ? [["move_id.invoice_line_ids.tax_ids","in",taxIds]] : []
     const invDomain = [...buildInvoiceDomain(),...taxDomain,["move_type","=","out_invoice"]]
+    const creditNoteDomain = [...buildInvoiceDomain(),...taxDomain,["move_type","=","out_refund"]]
     const goodsDomain=[...invDomain,["product_id.type","!=","service"]]
-    const [money,qty,docs,vatRes] = await Promise.all([
+    const refundGoodsDomain=[...creditNoteDomain,["product_id.type","!=","service"]]
+    const [money,qty,docs,vatRes,refundMoney,refundQty,refundDocs] = await Promise.all([
         group(INVOICE_MODEL,invDomain,["price_subtotal:sum","price_total:sum","psn_discount_amount:sum"],["channel_type"]),
         group(INVOICE_MODEL,goodsDomain,["quantity:sum"],["channel_type"]),
         group(INVOICE_MODEL,invDomain,["move_id:count_distinct"],["channel_type"]),
@@ -141,7 +143,10 @@ export function useSaleDashboardData(state,filtersApi){
             "get_dashboard_vat",
             [filters.dateFrom,filters.dateTo,filters.branchId || false],
             {tax_ids:taxIds,channel_type:filters.channel_type || false}
-        )
+        ),
+        group(INVOICE_MODEL,creditNoteDomain,["price_subtotal:sum","price_total:sum","psn_discount_amount:sum"],["channel_type"]),
+        group(INVOICE_MODEL,refundGoodsDomain,["quantity:sum"],["channel_type"]),
+        group(INVOICE_MODEL,creditNoteDomain,["move_id:count_distinct"],["channel_type"]),
     ])
     
     const sale = Object.fromEntries(
@@ -168,11 +173,27 @@ export function useSaleDashboardData(state,filtersApi){
             if (r.channel_type)(invoice[r.channel_type] ??={}).docs = r.move_id || 0
         }
 
+        const refund={}
+        for (const r of refundMoney){
+            if(!r.channel_type) continue
+            const net=r.price_subtotal || 0
+            const disc=r.psn_discount_amount || 0
+            refund[r.channel_type] = {net,netIncl:r.price_total || 0,gross: net + disc,discount:disc}
+        }
+
+        for (const r of refundQty){
+            if(r.channel_type) (refund[r.channel_type] ??={}).qty = r.quantity || 0
+        }
+
+        for (const r of refundDocs){
+            if (r.channel_type)(refund[r.channel_type] ??={}).docs = r.move_id || 0
+        }
+
         const vat= Object.fromEntries(
             Object.entries(vatRes?.by_channel || {}).map(([ch,v]) => [ch,{net:v.base,netIncl:v.total,docs:v.count}])
         )
 
-        state.recon={sale,invoice,vat}
+        state.recon={sale,invoice,refund,vat}
     }
 
     async function loadReconciliationSafe(){

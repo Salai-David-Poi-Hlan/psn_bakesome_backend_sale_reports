@@ -34,9 +34,10 @@ export const RECON_COUNT_METRICS =["qty","docs"]
 export const RECON_BASES =[
    {key:"sale",label:"Sale (Order date)",color:"#4E79A7"},
    {key:"invoice",label:"Invoice (Invoice date)",color:"#F28E2B"},
+    {key:"refund",label:"Refund (Invoice date)",color:"#ff0000"},
    {key:"vat",label:"VAT Report (Tax Invoice date)",color:"#59A14F"},
 ]
-export function iniitalState(){
+export function initialState(){
        return {
             pieMetric: "price_subtotal",
             branchMetric: "price_subtotal",
@@ -58,7 +59,7 @@ export function iniitalState(){
             customerActivePct: 0,
             categoryPage: 0,
             categoryRows: [],
-            recon:{sale:{},invoice:{},vat:{}},
+            recon:{sale:{},invoice:{},refund:{},vat:{}},
             reconMetric:"net",
             reconLog:false,
             reconError:null,

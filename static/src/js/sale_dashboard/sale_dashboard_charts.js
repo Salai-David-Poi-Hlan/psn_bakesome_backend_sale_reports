@@ -130,13 +130,17 @@ export function useDashboardCharts (state){
     function renderRecon(){
         const {reconMetric:metric,reconLog:log}=state
         const bases= RECON_BASES.filter((b)=>!b.vatOnly || RECON_METRICS[metric].vat)
+        const rawValue=(b,k)=>state.recon?.[b.key]?.[k]?.[metric] || 0
         const datasets = bases.map((b)=>({
             label: b.label,
             backgroundColor:b.color,
             minBarLength:4,
             data: CHANNEL_KEYS.map((k)=>{
-                const v=state.recon?.[b.key]?.[k]?.[metric] || 0
-                return log && v<=0 ? null : v
+                const v= rawValue(b,k)
+                if (!log) return v
+                const abs=Math.abs(v)
+
+                return abs>0 ? abs: null
             }),
         }))
         const recreate=reconLogApplied!==log
@@ -151,8 +155,11 @@ export function useDashboardCharts (state){
                     legend:{position:"bottom"},
                     tooltip:{
                         callbacks:{
-                  //          label:(ctx)=>`${ctx.dataset.label} : ${formatRecon(ctx.parsed.y,metric)}`
-                            label: (ctx) => `${ctx.dataset.label} : ${formatRecon(ctx.parsed.y, state.reconMetric)}`
+                            label: (ctx) => {
+                                const b= bases[ctx.datasetIndex]
+                                const k= CHANNEL_KEYS[ctx.dataIndex]
+                                const v= rawValue(b,k)
+                               return `${ctx.dataset.label} : ${formatRecon(v, state.reconMetric)}`}
                         }
                     }
                     },
