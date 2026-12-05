@@ -193,10 +193,10 @@
                <tfoot>
                     <tr class="fw-bold">
                     <td>Total</td>
-                     <td class="text-end" t-esc="formatRecon(reconTableTotals.sale)"/>
-                    <td class="text-end" t-esc="formatRecon(reconTableTotals.invoice)"/>
-                    <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(reconTableTotals.vat)"/>
-                     <td class="text-end" t-esc="formatRecon(reconTableTotals.sale - (reconHasVat ? reconTableTotals.vat: reconTableTotals.invoice))"/>
+                     <td class="text-end" t-esc="formatRecon(reconTotals.sale)"/>
+                    <td class="text-end" t-esc="formatRecon(reconTotals.invoice)"/>
+                    <td t-if="reconHasVat" class="text-end" t-esc="formatRecon(reconTotals.vat)"/>
+                     <td class="text-end" t-esc="formatRecon(reconTotals.sale - (reconHasVat ? reconTotals.vat: reconTotals.invoice))"/>
                     </tr>
                </tfoot>
                     </table>
@@ -363,8 +363,8 @@
                     <option value="price_subtotal">Revenue</option>
                     <option value="product_uom_qty">Quantity</option>
                 </select>
-                <button class="btn btn-sm btn-outline-secondary" t-on-click="toggleCategorypage">
-                      <t t-esc="categoryPagelabel"/>
+                <button class="btn btn-sm btn-outline-secondary" t-on-click="nextCategoryPage">
+                      <t t-esc="categoryPageLabel"/>
                 </button>
                  </div>
                  <div style="height:300px">
